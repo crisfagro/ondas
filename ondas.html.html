@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1119">
+<title>ondas — mensajes por sonido</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1119;
+    --panel:#171C28;
+    --panel-2:#1E2433;
+    --line:#2A3142;
+    --dial:#E8B04B;
+    --signal:#5FD0C3;
+    --bone:#EDE7DA;
+    --muted:#828CA3;
+    --danger:#E0705E;
+
+    --display:'Barlow Condensed', system-ui, sans-serif;
+    --body:'Space Grotesk', system-ui, sans-serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+
+  body{
+    background:var(--ink);
+    color:var(--bone);
+    font-family:var(--body);
+    font-size:15px;
+    line-height:1.5;
+    min-height:100vh;
+    padding:20px 16px 56px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .wrap{max-width:480px;margin:0 auto}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding-bottom:14px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:20px;
+  }
+  .brand{
+    font-family:var(--display);
+    font-weight:700;
+    font-size:34px;
+    letter-spacing:.06em;
+    text-transform:lowercase;
+    line-height:1;
+  }
+  .brand em{font-style:normal;color:var(--dial)}
+  .tag{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+
+  /* ---------- segmented ---------- */
+  .modes{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:4px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:4px;
+    margin-bottom:20px;
+  }
+  .modes button{
+    appearance:none;
+    background:transparent;
+    border:0;
+    border-radius:7px;
+    padding:11px 8px;
+    color:var(--muted);
+    font-family:var(--display);
+    font-size:17px;
+    font-weight:600;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition:background .18s, color .18s;
+  }
+  .modes button[aria-selected="true"]{
+    background:var(--panel-2);
+    color:var(--dial);
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .modes button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+
+  /* ---------- fields ---------- */
+  .field{margin-bottom:16px}
+  label{
+    display:block;
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:7px;
+  }
+  input[type=text]{
+    width:100%;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:13px 14px;
+    color:var(--bone);
+    font-family:var(--body);
+    font-size:16px;
+    transition:border-color .18s;
+  }
+  input[type=text]:focus{outline:0;border-color:var(--dial)}
+  input[type=text]::placeholder{color:#5A6377}
+
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:7px;
+    line-height:1.45;
+  }
+
+  /* ---------- signature: spectrogram ---------- */
+  .scope{
+    position:relative;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px 12px 8px;
+    margin-bottom:16px;
+  }
+  .scope-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .scope-title{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .scope-read{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--dial);
+    font-weight:600;
+  }
+  .scope svg{display:block;width:100%;height:132px}
+  .grid-line{stroke:var(--line);stroke-width:1}
+  .grid-label{
+    fill:#5A6377;
+    font-family:var(--mono);
+    font-size:7px;
+    letter-spacing:.06em;
+  }
+  .bar{
+    stroke:var(--dial);
+    stroke-width:5;
+    stroke-linecap:round;
+    opacity:.5;
+    transition:opacity .12s, stroke .12s;
+  }
+  .bar.lit{opacity:1;stroke:var(--signal)}
+  .bar.heard{stroke:var(--signal);opacity:.85}
+  .bar.start{stroke:var(--bone);opacity:.75}
+  .bar-label{
+    fill:var(--muted);
+    font-family:var(--mono);
+    font-size:8px;
+    text-anchor:middle;
+  }
+  .scope-empty{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:132px;
+    color:#5A6377;
+    font-size:13px;
+    text-align:center;
+    padding:0 20px;
+  }
+
+  /* ---------- buttons ---------- */
+  .btn{
+    appearance:none;
+    width:100%;
+    border:0;
+    border-radius:8px;
+    padding:14px;
+    font-family:var(--display);
+    font-size:17px;
+    font-weight:600;
+    letter-spacing:.09em;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition:filter .18s, background .18s;
+  }
+  .btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+  .btn:active{filter:brightness(.9)}
+  .btn-main{background:var(--dial);color:#171008}
+  .btn-ghost{
+    background:transparent;
+    color:var(--bone);
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .btn-ghost:hover{background:var(--panel)}
+  .btn-rec{background:var(--danger);color:#1A0C09}
+  .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .stack > * + *{margin-top:8px}
+
+  /* ---------- result ---------- */
+  .result{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--signal);
+    border-radius:8px;
+    padding:14px;
+    margin-top:16px;
+  }
+  .result-label{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .result-text{
+    font-family:var(--mono);
+    font-size:17px;
+    font-weight:600;
+    color:var(--signal);
+    word-break:break-word;
+    line-height:1.4;
+  }
+
+  .status{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--muted);
+    margin-top:12px;
+    min-height:18px;
+  }
+  .status.err{color:var(--danger)}
+
+  audio{width:100%;margin-top:12px;border-radius:8px}
+
+  .panel[hidden]{display:none}
+
+  footer{
+    margin-top:32px;
+    padding-top:16px;
+    border-top:1px solid var(--line);
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.6;
+  }
+  footer b{color:var(--bone);font-weight:500}
+  .keyrow{
+    font-family:var(--mono);
+    font-size:10px;
+    color:#5A6377;
+    margin-top:10px;
+    letter-spacing:.04em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1 class="brand">ond<em>a</em>s</h1>
+    <span class="tag">mensajes por sonido</span>
+  </header>
+
+  <div class="modes" role="tablist">
+    <button role="tab" id="tab-send" aria-selected="true" aria-controls="panel-send">Enviar</button>
+    <button role="tab" id="tab-recv" aria-selected="false" aria-controls="panel-recv">Recibir</button>
+  </div>
+
+  <!-- ============ ENVIAR ============ -->
+  <section class="panel" id="panel-send" role="tabpanel" aria-labelledby="tab-send">
+
+    <div class="field">
+      <label for="msg">Mensaje</label>
+      <input type="text" id="msg" placeholder="escribe aquí" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="hint">Solo letras de la a a la z y espacios. Sin tildes ni números.</p>
+    </div>
+
+    <div class="scope">
+      <div class="scope-head">
+        <span class="scope-title">Tonos</span>
+        <span class="scope-read" id="read-send">—</span>
+      </div>
+      <div id="scope-send"></div>
+    </div>
+
+    <div class="field">
+      <label for="fname">Nombre del archivo</label>
+      <input type="text" id="fname" value="mensaje" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="stack">
+      <button class="btn btn-main" id="btn-gen">Generar sonido</button>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btn-dl" disabled>Descargar</button>
+        <button class="btn btn-ghost" id="btn-share" disabled>Compartir</button>
+      </div>
+    </div>
+
+    <div id="player-send"></div>
+    <p class="status" id="status-send"></p>
+  </section>
+
+  <!-- ============ RECIBIR ============ -->
+  <section class="panel" id="panel-recv" role="tabpanel" aria-labelledby="tab-recv" hidden>
+
+    <div class="scope">
+      <div class="scope-head">
+        <span class="scope-title">Lo que se escuchó</span>
+        <span class="scope-read" id="read-recv">—</span>
+      </div>
+      <div id="scope-recv"></div>
+    </div>
+
+    <div class="stack">
+      <button class="btn btn-rec" id="btn-mic">Escuchar por el micrófono</button>
+      <button class="btn btn-ghost" id="btn-file">Abrir un archivo de audio</button>
+      <input type="file" id="file" accept="audio/*" hidden>
+    </div>
+
+    <div id="result-recv"></div>
+    <p class="status" id="status-recv"></p>
+
+    <p class="hint" style="margin-top:16px">
+      El micrófono capta el sonido sin comprimir, así que descifra mejor que un audio reenviado por WhatsApp.
+    </p>
+  </section>
+
+  <footer>
+    <b>Cómo funciona.</b> Cada letra tiene su propia frecuencia: la <b>a</b> suena a 1000 Hz,
+    la <b>b</b> a 1300, y así de 300 en 300 hasta la <b>z</b> en 8500. El espacio suena a 700 Hz.
+    Un tono de 9000 Hz marca dónde arranca el mensaje.
+    <div class="keyrow">tabla · 1000 + n×300 · espacio 700 · inicio 9000 · 0.5 s por tono</div>
+  </footer>
+
+</div>
+
+<script>
+/* ================= TABLA SECRETA ================= */
+const ALFABETO = "abcdefghijklmnopqrstuvwxyz";
+const TABLA = {};
+ALFABETO.split("").forEach((l, i) => { TABLA[l] = 1000 + i * 300; });
+TABLA[" "] = 700;
+
+const F_INICIO = 9000;
+const DUR = 0.5;
+const SR_GEN = 44100;
+const AMP = 0.3;
+
+const F_MIN = 600, F_MAX = 9400;
+const CANDIDATAS = Object.entries(TABLA).map(([c, f]) => ({ c, f }));
+const TODAS = CANDIDATAS.concat([{ c: "\u25B6", f: F_INICIO }]);
+
+/* ================= ESPECTROGRAMA ================= */
+function dibujar(host, items, readEl, opts = {}) {
+  const W = 460, H = 132, PAD_L = 26, PAD_R = 8, PAD_T = 8, PAD_B = 18;
+  if (!items.length) {
+    host.innerHTML = '<div class="scope-empty">' + (opts.vacio || "Escribe algo y verás tus tonos aquí.") + '</div>';
+    if (readEl) readEl.textContent = "—";
+    return;
+  }
+  const innerW = W - PAD_L - PAD_R, innerH = H - PAD_T - PAD_B;
+  const y = f => PAD_T + innerH - ((f - F_MIN) / (F_MAX - F_MIN)) * innerH;
+  const n = items.length;
+  const slot = innerW / n;
+  const bw = Math.max(3, Math.min(slot * 0.62, 16));
+
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">';
+  [1000, 3000, 5000, 7000, 9000].forEach(f => {
+    const yy = y(f).toFixed(1);
+    svg += '<line class="grid-line" x1="' + PAD_L + '" y1="' + yy + '" x2="' + (W - PAD_R) + '" y2="' + yy + '"/>';
+    svg += '<text class="grid-label" x="2" y="' + (+yy + 2.5) + '">' + (f / 1000) + 'k</text>';
+  });
+  items.forEach((it, i) => {
+    const cx = PAD_L + slot * i + slot / 2;
+    const yy = y(it.f).toFixed(1);
+    const cls = "bar" + (it.start ? " start" : "") + (it.heard ? " heard" : "");
+    svg += '<line class="' + cls + '" data-i="' + i + '" x1="' + (cx - bw / 2).toFixed(1) + '" y1="' + yy +
+           '" x2="' + (cx + bw / 2).toFixed(1) + '" y2="' + yy + '"/>';
+    if (slot > 11) {
+      const t = it.c === " " ? "\u2423" : it.c;
+      svg += '<text class="bar-label" x="' + cx.toFixed(1) + '" y="' + (H - 5) + '">' + t + '</text>';
+    }
+  });
+  svg += '</svg>';
+  host.innerHTML = svg;
+  if (readEl) readEl.textContent = n + " tonos \u00b7 " + (n * DUR).toFixed(1) + " s";
+}
+
+/* ================= EMISOR ================= */
+function aItems(texto) {
+  const items = [{ c: "\u25B6", f: F_INICIO, start: true }];
+  texto.toLowerCase().split("").forEach(c => {
+    if (TABLA[c] !== undefined) items.push({ c, f: TABLA[c] });
+  });
+  return items;
+}
+
+function generarWav(items) {
+  const n = Math.round(SR_GEN * DUR);
+  const out = new Float32Array(n * items.length);
+  items.forEach((it, k) => {
+    for (let i = 0; i < n; i++) out[k * n + i] = AMP * Math.sin(2 * Math.PI * it.f * i / SR_GEN);
+  });
+  return codificarWav(out, SR_GEN);
+}
+
+function codificarWav(s, sr) {
+  const len = s.length, buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+  const txt = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  txt(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); txt(8, "WAVE");
+  txt(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, "data"); v.setUint32(40, len * 2, true);
+  let o = 44;
+  for (let i = 0; i < len; i++) {
+    const x = Math.max(-1, Math.min(1, s[i]));
+    v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7FFF, true);
+    o += 2;
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+/* ================= RECEPTOR ================= */
+/* Goertzel: mide cuánta energía hay en UNA frecuencia concreta.
+   Como solo nos interesan nuestras 28 frecuencias, es más directo y
+   más robusto que analizar todo el espectro. */
+function goertzel(s, ini, largo, sr, f) {
+  const k = Math.round(largo * f / sr);
+  const w = 2 * Math.PI * k / largo;
+  const cs = Math.cos(w), sn = Math.sin(w), coef = 2 * cs;
+  let q1 = 0, q2 = 0;
+  for (let i = 0; i < largo; i++) {
+    const q0 = coef * q1 - q2 + s[ini + i];
+    q2 = q1; q1 = q0;
+  }
+  const re = q1 - q2 * cs, im = q2 * sn;
+  return Math.sqrt(re * re + im * im) / largo;
+}
+
+function ganador(s, ini, largo, sr) {
+  let mejor = null, max = -1;
+  for (const cand of TODAS) {
+    const m = goertzel(s, ini, largo, sr, cand.f);
+    if (m > max) { max = m; mejor = cand; }
+  }
+  return { cand: mejor, mag: max };
+}
+
+function descifrar(data, sr) {
+  const chunk = Math.round(sr * DUR);
+  if (data.length < chunk * 2) return { texto: "", items: [], err: "El audio es muy corto." };
+
+  /* 1. Buscamos el tono de inicio deslizando una ventana en pasos finos */
+  const paso = Math.round(chunk / 8);
+  let picoMag = 0;
+  const mags = [];
+  for (let i = 0; i + chunk <= data.length; i += paso) {
+    const m = goertzel(data, i, chunk, sr, F_INICIO);
+    mags.push({ i, m });
+    if (m > picoMag) picoMag = m;
+  }
+  if (picoMag < 1e-4) return { texto: "", items: [], err: "No se encontró el tono de inicio. ¿Subiste el volumen?" };
+
+  /* 2. El arranque real es la primera ventana con energía fuerte */
+  const umbral = picoMag * 0.5;
+  let arranque = mags.find(x => x.m >= umbral).i;
+
+  /* 3. Las letras empiezan justo después del tono de inicio */
+  let pos = arranque + chunk;
+
+  /* 4. Leemos letra por letra */
+  const items = [{ c: "\u25B6", f: F_INICIO, start: true }];
+  let texto = "";
+  while (pos + chunk <= data.length) {
+    const { cand, mag } = ganador(data, pos, chunk, sr);
+    if (mag < picoMag * 0.06) break;        // se acabó el mensaje
+    if (cand.f !== F_INICIO) {
+      texto += cand.c;
+      items.push({ c: cand.c, f: cand.f, heard: true });
+    }
+    pos += chunk;
+  }
+  if (!texto) return { texto: "", items, err: "Se oyó el inicio pero no se distinguió ninguna letra." };
+  return { texto, items };
+}
+
+/* ================= INTERFAZ ================= */
+const $ = id => document.getElementById(id);
+const tabSend = $("tab-send"), tabRecv = $("tab-recv");
+const panSend = $("panel-send"), panRecv = $("panel-recv");
+
+function modo(send) {
+  tabSend.setAttribute("aria-selected", send);
+  tabRecv.setAttribute("aria-selected", !send);
+  panSend.hidden = !send;
+  panRecv.hidden = send;
+}
+tabSend.onclick = () => modo(true);
+tabRecv.onclick = () => modo(false);
+
+/* --- Enviar --- */
+const msg = $("msg"), fname = $("fname");
+const scopeSend = $("scope-send"), readSend = $("read-send");
+const stSend = $("status-send"), playerSend = $("player-send");
+const btnGen = $("btn-gen"), btnDl = $("btn-dl"), btnShare = $("btn-share");
+let blobActual = null, nombreActual = "mensaje.wav";
+
+function pintarSend() {
+  const t = msg.value.trim();
+  if (!t) { dibujar(scopeSend, [], readSend); return; }
+  const items = aItems(t);
+  dibujar(scopeSend, items.length > 1 ? items : [], readSend,
+          { vacio: "Ese texto no tiene letras válidas." });
+}
+msg.addEventListener("input", pintarSend);
+pintarSend();
+
+function nombreLimpio() {
+  let n = fname.value.trim() || "mensaje";
+  if (!n.toLowerCase().endsWith(".wav")) n += ".wav";
+  return n;
+}
+
+btnGen.onclick = () => {
+  const t = msg.value.trim();
+  stSend.className = "status";
+  if (!t) { stSend.textContent = "Escribe un mensaje primero."; stSend.className = "status err"; return; }
+  const items = aItems(t);
+  if (items.length < 2) { stSend.textContent = "Ese texto no tiene letras de la a a la z."; stSend.className = "status err"; return; }
+
+  blobActual = generarWav(items);
+  nombreActual = nombreLimpio();
+  const url = URL.createObjectURL(blobActual);
+  playerSend.innerHTML = '<audio controls src="' + url + '"></audio>';
+
+  btnDl.disabled = false;
+  btnShare.disabled = !(navigator.canShare);
+  stSend.textContent = nombreActual + " \u00b7 " + (items.length * DUR).toFixed(1) + " s \u00b7 listo";
+
+  /* barrido: cada barra se enciende cuando suena */
+  const audio = playerSend.querySelector("audio");
+  const barras = scopeSend.querySelectorAll(".bar");
+  audio.ontimeupdate = () => {
+    const k = Math.floor(audio.currentTime / DUR);
+    barras.forEach((b, i) => b.classList.toggle("lit", i === k));
+  };
+  audio.onended = () => barras.forEach(b => b.classList.remove("lit"));
+};
+
+btnDl.onclick = () => {
+  if (!blobActual) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blobActual);
+  a.download = nombreActual;
+  a.click();
+};
+
+btnShare.onclick = async () => {
+  if (!blobActual) return;
+  const file = new File([blobActual], nombreActual, { type: "audio/wav" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: nombreActual });
+    } else {
+      stSend.textContent = "Este navegador no comparte archivos. Usa Descargar.";
+      stSend.className = "status err";
+    }
+  } catch (e) { /* el usuario canceló */ }
+};
+
+/* --- Recibir --- */
+const scopeRecv = $("scope-recv"), readRecv = $("read-recv");
+const stRecv = $("status-recv"), resRecv = $("result-recv");
+const btnMic = $("btn-mic"), btnFile = $("btn-file"), file = $("file");
+
+dibujar(scopeRecv, [], readRecv, { vacio: "Escucha o abre un audio para ver los tonos." });
+
+function mostrar(r) {
+  stRecv.className = "status";
+  if (r.err) {
+    resRecv.innerHTML = "";
+    dibujar(scopeRecv, r.items || [], readRecv, { vacio: "No se detectaron tonos." });
+    stRecv.textContent = r.err;
+    stRecv.className = "status err";
+    return;
+  }
+  dibujar(scopeRecv, r.items, readRecv);
+  resRecv.innerHTML = '<div class="result"><div class="result-label">Mensaje</div>' +
+                      '<div class="result-text"></div></div>';
+  resRecv.querySelector(".result-text").textContent = r.texto;
+  stRecv.textContent = r.texto.length + " caracteres descifrados";
+}
+
+btnFile.onclick = () => file.click();
+file.onchange = async () => {
+  if (!file.files[0]) return;
+  stRecv.className = "status";
+  stRecv.textContent = "Analizando…";
+  resRecv.innerHTML = "";
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(await file.files[0].arrayBuffer());
+    mostrar(descifrar(buf.getChannelData(0), buf.sampleRate));
+    ctx.close();
+  } catch (e) {
+    stRecv.textContent = "No se pudo leer ese archivo de audio.";
+    stRecv.className = "status err";
+  }
+  file.value = "";
+};
+
+let grabando = false, micCtx = null, micStream = null, micNodo = null, trozos = [], micSr = 44100;
+
+btnMic.onclick = async () => {
+  if (grabando) { detenerMic(); return; }
+  stRecv.className = "status";
+  resRecv.innerHTML = "";
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch (e) {
+    stRecv.textContent = "No se pudo abrir el micrófono. Revisa los permisos.";
+    stRecv.className = "status err";
+    return;
+  }
+  micCtx = new (window.AudioContext || window.webkitAudioContext)();
+  micSr = micCtx.sampleRate;
+  const src = micCtx.createMediaStreamSource(micStream);
+  micNodo = micCtx.createScriptProcessor(4096, 1, 1);
+  trozos = [];
+  micNodo.onaudioprocess = e => trozos.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(micNodo);
+  micNodo.connect(micCtx.destination);
+
+  grabando = true;
+  btnMic.textContent = "Detener y descifrar";
+  btnMic.classList.remove("btn-rec");
+  btnMic.classList.add("btn-main");
+  const t0 = Date.now();
+  stRecv.textContent = "Escuchando… reproduce el mensaje cerca.";
+  btnMic._t = setInterval(() => {
+    stRecv.textContent = "Escuchando… " + ((Date.now() - t0) / 1000).toFixed(0) + " s";
+  }, 500);
+};
+
+function detenerMic() {
+  clearInterval(btnMic._t);
+  grabando = false;
+  btnMic.textContent = "Escuchar por el micrófono";
+  btnMic.classList.add("btn-rec");
+  btnMic.classList.remove("btn-main");
+
+  micNodo.disconnect();
+  micStream.getTracks().forEach(t => t.stop());
+
+  let total = 0;
+  trozos.forEach(t => total += t.length);
+  const data = new Float32Array(total);
+  let o = 0;
+  trozos.forEach(t => { data.set(t, o); o += t.length; });
+  micCtx.close();
+
+  stRecv.textContent = "Analizando…";
+  setTimeout(() => mostrar(descifrar(data, micSr)), 20);
+}
+</script>
+</body>
+</html>
